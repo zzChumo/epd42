@@ -22,8 +22,8 @@ android {
         applicationId = "app.chumo.epd42"
         minSdk = 28
         targetSdk = 36
-        versionCode = 40
-        versionName = "0.4-Alpha"
+        versionCode = 42
+        versionName = "0.4-Beta"
     }
 
     signingConfigs {

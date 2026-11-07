@@ -325,13 +325,19 @@ private fun EpdApp() {
                         if (currentMode == 1) currentUserToken.trim() else ""
                     )
                     // 今日使用量也随配置一起保存到 dsstore.json（与 CLI 同目录同构）
+                    val today = LocalTime.todayDate()
                     val existing = FileStore.readState()
+                    val sameDay = existing != null && existing.date == today
                     val used = if (currentMode == 1) {
-                        existing?.takeIf { it.date == LocalTime.todayDate() }?.todayUsed ?: 0.0
+                        existing?.takeIf { it.date == today }?.todayUsed ?: 0.0
                     } else {
                         currentLocalUsed.trim().toDoubleOrNull() ?: 0.0
                     }
-                    FileStore.writeState(LocalTime.todayDate(), used, null)
+                    // 跨天、或本次是手动校准（输入值与记录不同）→ 清掉旧的余额起点，
+                    // 否则下次刷新会把「上次记录的余额 → 当前余额」的差值累加进手动输入的用量
+                    val calibrated = currentMode == 0 && existing != null &&
+                        kotlin.math.abs(existing.todayUsed - used) > 1e-9
+                    FileStore.writeState(today, used, null, clearLastBalance = !sameDay || calibrated)
                 }.isSuccess
             }
             if (ok) {

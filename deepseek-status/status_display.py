@@ -182,18 +182,73 @@ def local_utcoffset() -> timedelta:
     return datetime.now().astimezone().utcoffset() or timedelta(0)
 
 
-def window_text_local(peak: bool) -> str:
-    """右上角文案：峰时显示各时段换算到系统本地时区的钟点；谷时显示 00:00-24:00。"""
-    if not peak:
+def _full_offpeak_day(now_utc: datetime | None = None) -> bool:
+    """今天（北京日期）是否全天谷时：周六日或中国法定节假日。"""
+    dt = now_utc or datetime.now(UTC_TZ)
+    bj_date = dt.astimezone(BEIJING_TZ).date()
+    return bj_date.weekday() >= 5 or is_chinese_holiday(bj_date)
+
+
+def _peak_utc_minutes():
+    """峰时（UTC）区间，单位：分钟。"""
+    return [(sh * 60 + sm, eh * 60 + em) for (sh, sm), (eh, em) in PEAK_WINDOWS_UTC]
+
+
+def _to_local_minutes(intervals):
+    """UTC 区间 → 本地时区区间（0..1440，跨午夜自动拆分）。"""
+    off = int(local_utcoffset().total_seconds() // 60)
+    out = []
+    for start, end in intervals:
+        start += off
+        end += off
+        while end > 1440:
+            if start < 1440:
+                out.append((max(0, start), 1440))
+            start = 0
+            end -= 1440
+        if end > start:
+            out.append((start, end))
+    return sorted(out)
+
+
+def _complement_minutes(intervals):
+    """0..1440 内不属于给定区间的部分（谷时区间）。"""
+    out = []
+    cursor = 0
+    for start, end in sorted(intervals):
+        if start > cursor:
+            out.append((cursor, start))
+        cursor = max(cursor, end)
+    if cursor < 1440:
+        out.append((cursor, 1440))
+    return out
+
+
+def _fmt_minutes(start: int, end: int) -> str:
+    def hm(value: int) -> str:
+        if value >= 1440:
+            return "24:00"
+        value %= 1440
+        return f"{value // 60:02d}:{value % 60:02d}"
+    return f"{hm(start)}-{hm(end)}"
+
+
+def window_text_local(peak: bool, now_utc: datetime | None = None) -> str:
+    """右上角文案：按系统时区显示当前计费状态对应的时段。
+
+    峰时：今日峰时窗口；谷时且全天谷时（周末/节假日）：00:00-24:00；
+    谷时但今天是工作日：峰时窗口之外的所有时段。
+    """
+    peak_intervals_local = _to_local_minutes(_peak_utc_minutes())
+    if peak:
+        intervals = peak_intervals_local
+        label = "峰时"
+    elif _full_offpeak_day(now_utc):
         return "谷时 00:00-24:00"
-    off = local_utcoffset()
-    parts = []
-    for (sh, sm), (eh, em) in PEAK_WINDOWS_UTC:
-        base = datetime(1970, 1, 1, tzinfo=UTC_TZ)
-        s = (base.replace(hour=sh, minute=sm) + off).strftime("%H:%M")
-        e = (base.replace(hour=eh, minute=em) + off).strftime("%H:%M")
-        parts.append(f"{s}-{e}")
-    return "峰时 " + ", ".join(parts)
+    else:
+        intervals = _complement_minutes(peak_intervals_local)
+        label = "谷时"
+    return label + " " + ", ".join(_fmt_minutes(s, e) for s, e in intervals)
 
 
 def _decode_text_file(data: bytes) -> str:

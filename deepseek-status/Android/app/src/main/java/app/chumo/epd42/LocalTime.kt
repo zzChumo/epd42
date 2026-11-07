@@ -72,17 +72,71 @@ object LocalTime {
     }
 
     /** 右上角时段文案：峰时显示各时段换算到系统本地时区的钟点；谷时显示 00:00-24:00。 */
+    /** 今天（北京日期）是否全天谷时：周六日或法定节假日。 */
+    private fun isFullOffpeakDay(nowUtc: Calendar): Boolean {
+        val bj = Calendar.getInstance(BEIJING).apply { timeInMillis = nowUtc.timeInMillis }
+        val dow = bj.get(Calendar.DAY_OF_WEEK)
+        if (dow == Calendar.SATURDAY || dow == Calendar.SUNDAY) return true
+        val md = String.format(
+            Locale.US, "%02d-%02d",
+            bj.get(Calendar.MONTH) + 1, bj.get(Calendar.DAY_OF_MONTH)
+        )
+        return HOLIDAYS[bj.get(Calendar.YEAR)]?.contains(md) == true
+    }
+
+    /** 峰时（UTC）区间，单位：分钟。 */
+    private fun peakWindowsUtcMinutes(): List<IntArray> =
+        PEAK_WINDOWS_UTC.map { intArrayOf(it[0] * 60 + it[1], it[2] * 60 + it[3]) }
+
+    /** UTC 区间 → 系统时区区间（0..1440，跨午夜自动拆分）。 */
+    private fun toLocalMinutes(intervals: List<IntArray>): List<IntArray> {
+        val off = localOffsetSec() / 60
+        val out = mutableListOf<IntArray>()
+        for (iv in intervals) {
+            var start = iv[0] + off
+            var end = iv[1] + off
+            while (end > 1440) {
+                if (start < 1440) out.add(intArrayOf(maxOf(0, start), 1440))
+                start = 0
+                end -= 1440
+            }
+            if (end > start) out.add(intArrayOf(start, end))
+        }
+        out.sortBy { it[0] }
+        return out
+    }
+
+    /** 0..1440 内不属于给定区间的部分（谷时区间）。 */
+    private fun complementMinutes(intervals: List<IntArray>): List<IntArray> {
+        val out = mutableListOf<IntArray>()
+        var cursor = 0
+        for (iv in intervals.sortedBy { it[0] }) {
+            if (iv[0] > cursor) out.add(intArrayOf(cursor, iv[0]))
+            if (iv[1] > cursor) cursor = iv[1]
+        }
+        if (cursor < 1440) out.add(intArrayOf(cursor, 1440))
+        return out
+    }
+
+    private fun fmtMinutes(value: Int): String {
+        if (value >= 1440) return "24:00"
+        val v = value % 1440
+        return String.format(Locale.US, "%02d:%02d", v / 60, v % 60)
+    }
+
+    /**
+     * 右上角时段文案：按系统时区显示。
+     * 峰时：今日峰时窗口；谷时且全天谷时（周末/节假日）：00:00-24:00；
+     * 谷时但今天是工作日：峰时窗口之外的所有时段。
+     */
     fun windowTextLocal(peak: Boolean): String {
-        if (!peak) return "谷时 00:00-24:00"
-        val shiftMinutes = localOffsetSec() / 60
-        fun fmt(hour: Int, minute: Int): String {
-            var total = ((hour * 60 + minute + shiftMinutes) % 1440 + 1440) % 1440
-            return String.format(Locale.US, "%02d:%02d", total / 60, total % 60)
+        val peakLocal = toLocalMinutes(peakWindowsUtcMinutes())
+        if (!peak && isFullOffpeakDay(Calendar.getInstance(UTC))) {
+            return "谷时 00:00-24:00"
         }
-        val parts = PEAK_WINDOWS_UTC.map { w ->
-            "${fmt(w[0], w[1])}-${fmt(w[2], w[3])}"
-        }
-        return "峰时 " + parts.joinToString(", ")
+        val intervals = if (peak) peakLocal else complementMinutes(peakLocal)
+        val label = if (peak) "峰时" else "谷时"
+        return label + " " + intervals.joinToString(", ") { "${fmtMinutes(it[0])}-${fmtMinutes(it[1])}" }
     }
 
     fun stampNow(): String =

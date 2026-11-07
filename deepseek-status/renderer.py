@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import os
+import re
 try:
     from PIL import Image, ImageDraw, ImageFont
 except ImportError:
@@ -69,8 +70,13 @@ def render(
     window = window_text if window_text else ("峰时 08:30–00:30" if peak else "谷时 00:30–08:30")
     # 顶部行：左侧标题与右侧峰谷文本统一按同一条基线对齐（字号不变）
     top_baseline = 18 + f_label.getmetrics()[0]      # 与标题的原位置等价
-    _draw_text(d, (pad, 18), "DeepSeek 计费时段", f_label, BLACK)
+    label_text = "DeepSeek 计费时段"
+    _draw_text(d, (pad, 18), label_text, f_label, BLACK)
     _draw_text(d, (pad, 40), name, f_name, BLACK)
+    # 工作日的谷时有三段窗口，完整 HH:MM 会与左侧标题重叠 → 自适应压缩成 HH-HH
+    available = WIDTH - pad - (pad + d.textlength(label_text, font=f_label) + 8)
+    if d.textlength(window, font=f_side) > available:
+        window = re.sub(r"(\d{2}):00", r"\1", window).replace(", ", ",")
     _draw_text(d, (WIDTH - pad, top_baseline), window, f_side, BLACK, anchor="rs")
 
     # 分隔线

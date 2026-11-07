@@ -73,10 +73,19 @@ object StatusRenderer {
             }
 
         // 第一行
-        canvas.drawText("DeepSeek 计费时段", pad, 18f + 15f, paint(15f, weight = "thin"))
+        val labelText = "DeepSeek 计费时段"
+        val labelPaint = paint(15f, weight = "thin")
+        val windowPaint = paint(14f, weight = "thin", align = Paint.Align.RIGHT)
+        canvas.drawText(labelText, pad, 18f + 15f, labelPaint)
         val name = if (peak) "梁文峰" else "梁文谷"
         canvas.drawText(name, pad, 48f + 58f, paint(58f, weight = "main"))
-        canvas.drawText(windowText, WIDTH - pad, 18f + 15f, paint(14f, weight = "thin", align = Paint.Align.RIGHT))   // 与左侧标题同基线
+        // 工作日谷时有三段窗口，完整 HH:MM 会与左侧标题重叠 → 自适应压缩成 HH-HH
+        var displayWindow = windowText
+        val available = WIDTH - pad * 2 - labelPaint.measureText(labelText) - 8f
+        if (windowPaint.measureText(displayWindow) > available) {
+            displayWindow = displayWindow.replace(Regex("(\\d{2}):00"), "$1").replace(", ", ",")
+        }
+        canvas.drawText(displayWindow, WIDTH - pad, 18f + 15f, windowPaint)   // 与左侧标题同基线
 
         // 分隔线
         val linePaint = Paint().apply {

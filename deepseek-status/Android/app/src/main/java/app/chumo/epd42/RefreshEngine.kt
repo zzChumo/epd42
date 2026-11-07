@@ -50,9 +50,15 @@ object RefreshEngine {
 
         val entered = localUsedText.trim().toDoubleOrNull()
         val used: Double = when {
-            // 当天第一次刷新（跨天）：以「当前余额」作为起点，用量从 0 开始，
-            // 不再以上一次保存的余额/用量记录作为起点（否则充值后会把差额算进用量）。
-            !sameDay -> if (state == null) (entered ?: 0.0) else 0.0
+            // 当天第一次刷新（跨天）：以「当前余额」作为起点。
+            //  - 无记录（全新）：输入值作为今日基线
+            //  - 用户刚手动输入了当日用量（与旧记录不同）：以输入值为今日基线
+            //  - 输入为空或只是旧值残留（与旧记录相同）：从 0 开始
+            !sameDay -> when {
+                state == null -> entered ?: 0.0
+                entered != null && kotlin.math.abs(state.todayUsed - entered) > 1e-9 -> entered
+                else -> 0.0
+            }
             // 用户手动填写的基线：仅当天有效
             entered != null && kotlin.math.abs(state!!.todayUsed - entered) > 1e-9 -> entered
             // 当天内：余额下降才累加，余额上升（充值）不计入

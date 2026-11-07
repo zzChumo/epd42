@@ -78,8 +78,9 @@ object FileStore {
         }.getOrNull()
     }
 
-    /** 覆盖写 dsstore.json（保留已存在的 displayed_* / last_balance 等字段）。 */
-    fun writeState(date: String, todayUsed: Double, lastBalance: Double? = null) {
+    /** 覆盖写 dsstore.json（保留已存在的 displayed_* 等字段）。
+     *  clearLastBalance=true 时移除旧的 last_balance（跨天/手动校准后避免把旧余额差算进用量）。 */
+    fun writeState(date: String, todayUsed: Double, lastBalance: Double? = null, clearLastBalance: Boolean = false) {
         val file = stateFile()
         file.parentFile?.mkdirs()
         val json = runCatching {
@@ -88,6 +89,7 @@ object FileStore {
         json.put("date", date)
         json.put("today_used", round6(todayUsed))
         if (lastBalance != null) json.put("last_balance", round6(lastBalance))
+        else if (clearLastBalance) json.remove("last_balance")
         json.put("last_refresh", LocalTime.stampNow())
         file.writeText(json.toString(2), Charsets.UTF_8)
     }
