@@ -4,7 +4,7 @@ import android.os.Environment
 import java.io.File
 
 /**
- * 常驻刷新运行标记：/storage/emulated/0/DTMF/.running
+ * 常驻刷新运行标记：/storage/emulated/0/epd42/.running
  *
  * - 常驻刷新开始时创建空文件
  * - 用户主动点「结束」（或通知栏结束）时删除
@@ -13,7 +13,7 @@ import java.io.File
  * 单次刷新 / 自定义图像传输**不**创建该文件（watchdog 不会为此拉起 App）。
  */
 object LoopMarker {
-    private const val DIR_NAME = "DTMF"
+    private const val DIR_NAME = "epd42"
     private const val FILE_NAME = ".running"
 
     fun file(): File = File(File(Environment.getExternalStorageDirectory(), DIR_NAME), FILE_NAME)

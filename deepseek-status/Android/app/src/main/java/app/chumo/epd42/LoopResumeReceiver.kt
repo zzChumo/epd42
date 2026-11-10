@@ -7,7 +7,7 @@ import android.content.Intent
 /**
  * KernelSU watchdog 唤醒入口。
  *
- * 触发条件（由模块脚本判断）：App 进程已死 且 /storage/emulated/0/DTMF/.running 存在。
+ * 触发条件（由模块脚本判断）：App 进程已死 且 /storage/emulated/0/epd42/.running 存在。
  * 收到广播后只恢复「常态化刷新」循环，不会重放被杀死前的单次刷新或自定义图像传输。
  */
 class LoopResumeReceiver : BroadcastReceiver() {
