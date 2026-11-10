@@ -1,4 +1,4 @@
-# dsEPD42 Watchdog (KernelSU module)
+# dsEPD42 Watchdog for KernelSU
 
 针对 `app.chumo.epd42` 的watchdog模块。
 （别问我为什么要针对保活问题专门走root搞个模块 问就是精神病犯了正在放飞自我
