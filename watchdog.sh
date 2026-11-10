@@ -1,12 +1,12 @@
 #!/system/bin/sh
 # dsEPD42 Watchdog
 # 规则：
-#   /storage/emulated/0/DTMF/.running 存在 + App 进程已死  → 广播唤醒恢复常态化刷新
+#   /storage/emulated/0/epd42/.running 存在 + App 进程已死  → 广播唤醒恢复常态化刷新
 #   .running 不存在 → 只监控，不做任何拉起动作
 # 单次刷新 / 自定义图像传输不属于常态化刷新（没有 .running），watchdog 不负责重放
 
 PKG=app.chumo.epd42
-MARK=/storage/emulated/0/DTMF/.running
+MARK=/storage/emulated/0/epd42/.running
 LOG=/data/adb/dsEPD42-watchdog.log
 PIDFILE=/data/adb/dsEPD42-watchdog.pid
 INTERVAL=15
