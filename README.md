@@ -1,17 +1,10 @@
 # dsEPD42 Watchdog (KernelSU module)
 
-针对 `app.chumo.epd42` 的常驻刷新守护模块。
+针对 `app.chumo.epd42` 的watchdog模块。
+（别问我为什么要针对保活问题专门走root搞个模块 问就是精神病犯了正在放飞自我
 
-## 规则
+## 实现方案
 
-- `/storage/emulated/0/DTMF/.running` 存在 + App 进程已死（或常驻前台服务不在）
-  → 发送 `app.chumo.epd42.RESUME_LOOP` 广播唤醒 App 恢复常态化刷新
-- `.running` 不存在 → 只监控，不拉起 App（单次刷新 / 自定义图像传输不在此列）
-
-## 安装
-
-KernelSU 管理器 → 模块 → 从存储安装 `dsEPD42-watchdog.zip` → 重启。
-
-## 日志
-
-`/data/adb/dsEPD42-watchdog.log`
+- 通过 `/storage/emulated/0/DTMF/.running` 是否存在判断App生前是否在运行常态化刷新
+- 当大狗大狗叫叫叫时broadcast `app.chumo.epd42.RESUME_LOOP` 化身死灵法师复活App常态化运行
+- 日志存放于 `/data/adb/dsEPD42-watchdog.log`
