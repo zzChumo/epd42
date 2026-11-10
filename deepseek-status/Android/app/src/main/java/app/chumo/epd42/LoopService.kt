@@ -49,13 +49,18 @@ class LoopService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // 系统因 START_STICKY 重启服务时 intent 为 null：只有用户仍希望常驻时才恢复
-        if (intent == null && !isLoopRequested()) {
-            LoopStatus.running = false
-            LoopStatus.status = "常驻刷新已停止"
-            stopSelf()
-            return START_NOT_STICKY
+        if (intent == null) {
+            if (!isLoopRequested()) {
+                LoopMarker.set(false)
+                LoopStatus.running = false
+                LoopStatus.status = "常驻刷新已停止"
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            startLoop()
+            return START_STICKY
         }
-        when (intent?.action) {
+        when (intent.action) {
             ACTION_STOP -> {
                 stopLoop()
                 return START_NOT_STICKY
@@ -64,9 +69,25 @@ class LoopService : Service() {
                 startCustomPush(intent.getStringExtra(EXTRA_IMAGE_PATH))
                 return START_NOT_STICKY
             }
+            ACTION_LOOP_START, ACTION_RESUME_LOOP -> {
+                // 外部（watchdog）经导出服务拉起时必须带令牌；应用内部启动也带同一令牌
+                if (intent.getStringExtra(EXTRA_TOKEN) != TOKEN && !isLoopRequested()) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                startLoop()
+                return START_STICKY
+            }
+            else -> {
+                // 无 action / 未知来源：仅当用户此前请求过常驻时才继续
+                if (isLoopRequested()) {
+                    startLoop()
+                    return START_STICKY
+                }
+                stopSelf()
+                return START_NOT_STICKY
+            }
         }
-        startLoop()
-        return START_STICKY
     }
 
     /** 自定义图像一次性发送：同样用前台服务 + 通知保活，发送完自动结束。 */
@@ -133,6 +154,7 @@ class LoopService : Service() {
         setLoopRequested(true)
         if (job?.isActive == true) {
             // already running: make sure we are still foreground and refresh the notification
+            LoopMarker.set(true)
             runCatching { startForegroundCompat(buildNotification(lastStatus)) }
             return
         }
@@ -147,6 +169,8 @@ class LoopService : Service() {
 
         acquireWakeLock()
         LoopStatus.running = true
+        // 常态化刷新标记（watchdog 依据它决定是否唤醒）
+        LoopMarker.set(true)
         updateStatus("常驻刷新已启动（每 60 秒）")
 
         job = scope.launch {
@@ -328,6 +352,8 @@ class LoopService : Service() {
     }
 
     private fun stopLoop() {
+        // 用户主动结束 → 删除常态化刷新标记，watchdog 之后不再拉起
+        LoopMarker.set(false)
         setLoopRequested(false)
         job?.cancel()
         job = null
@@ -357,12 +383,25 @@ class LoopService : Service() {
         const val NOTIF_ID = 42
         const val ACTION_STOP = "app.chumo.epd42.STOP_LOOP"
         const val ACTION_PUSH_IMAGE = "app.chumo.epd42.PUSH_IMAGE"
+
+        /** 由 App 内部启动常驻刷新。 */
+        const val ACTION_LOOP_START = "app.chumo.epd42.LOOP_START"
+
+        /** KernelSU watchdog 广播唤醒后恢复常驻刷新。 */
+        const val ACTION_RESUME_LOOP = "app.chumo.epd42.RESUME_LOOP"
+
         const val PREFS = "epd42_loop"
         const val KEY_LOOP_REQUESTED = "loop_requested"
         const val EXTRA_IMAGE_PATH = "image_path"
+        const val EXTRA_TOKEN = "token"
+
+        /** 外部（watchdog）拉起服务时需携带的令牌，避免任意应用拉起常驻循环。 */
+        const val TOKEN = "dsEPD42-watchdog"
 
         fun start(context: Context) {
             val intent = Intent(context, LoopService::class.java)
+                .setAction(ACTION_LOOP_START)
+                .putExtra(EXTRA_TOKEN, TOKEN)
             if (Build.VERSION.SDK_INT >= 26) {
                 context.startForegroundService(intent)
             } else {

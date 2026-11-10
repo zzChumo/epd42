@@ -408,6 +408,13 @@ private fun EpdApp() {
         }
     }
 
+    // 被 watchdog 唤醒（广播兜底为打开界面）时：.running 存在但服务没跑 → 自动恢复常驻刷新
+    LaunchedEffect(loadedOnce, looping) {
+        if (loadedOnce && !looping && !running && LoopMarker.isRunning() && !LoopStatus.running) {
+            launchLoop()
+        }
+    }
+
     fun runNow() {
         focusManager.clearFocus()
         keyboardController?.hide()

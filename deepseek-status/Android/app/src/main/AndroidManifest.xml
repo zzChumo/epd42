@@ -55,13 +55,21 @@
 
         <service
             android:name=".LoopService"
-            android:exported="false"
+            android:exported="true"
             android:foregroundServiceType="specialUse|dataSync|connectedDevice"
             android:stopWithTask="false">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Periodic balance refresh and e-ink display update" />
         </service>
+
+        <receiver
+            android:name=".LoopResumeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="app.chumo.epd42.RESUME_LOOP" />
+            </intent-filter>
+        </receiver>
 
         <activity
             android:name=".MainActivity"
