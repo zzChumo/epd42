@@ -308,13 +308,9 @@ class LoopService : Service() {
         return builder.build()
     }
 
-    private fun isLoopRequested(): Boolean =
-        getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_LOOP_REQUESTED, false)
+    private fun isLoopRequested(): Boolean = isLoopRequested(this)
 
-    private fun setLoopRequested(value: Boolean) {
-        getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean(KEY_LOOP_REQUESTED, value).apply()
-    }
+    private fun setLoopRequested(value: Boolean) = setLoopRequested(this, value)
 
     private fun createChannel() {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -373,6 +369,8 @@ class LoopService : Service() {
         LoopStatus.running = false
         releaseWakeLock()
         scope.cancel()
+        // 兜底：用户已结束常驻（loop_requested=false）时确保 .running 不再残留
+        if (!isLoopRequested()) LoopMarker.set(false)
         super.onDestroy()
     }
 
@@ -420,9 +418,21 @@ class LoopService : Service() {
             }
         }
 
+        /** 用户主动「结束」常驻刷新：清 .running 标记、清 loop_requested，再停止服务。 */
         fun stop(context: Context) {
-            runCatching { context.stopService(Intent(context, LoopService::class.java)) }
+            LoopMarker.set(false)
+            setLoopRequested(context, false)
             LoopStatus.running = false
+            runCatching { context.stopService(Intent(context, LoopService::class.java)) }
+        }
+
+        fun isLoopRequested(context: Context): Boolean =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(KEY_LOOP_REQUESTED, false)
+
+        fun setLoopRequested(context: Context, value: Boolean) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_LOOP_REQUESTED, value).apply()
         }
     }
 }
