@@ -16,6 +16,7 @@ object RefreshEngine {
         val bitmap: Bitmap?,
         val deviceName: String?,
         val skipped: Boolean,
+        val currencySymbol: String = "¥",
     )
 
     /**
@@ -103,9 +104,12 @@ object RefreshEngine {
             ?.takeIf { it.isNotEmpty() }
             ?: throw IllegalStateException("未配置 DeepSeek API Key（.dstoken 为空）")
         // 网络请求必须离开主线程；后台网络偶发失败时自动重试
-        val (_, balance) = withContext(Dispatchers.IO) {
+        val balanceInfo = withContext(Dispatchers.IO) {
             withNetworkRetry { DeepSeekApi.fetchBalance(apiKey) }
         }
+        val balance = balanceInfo.amount
+        val currencySymbol = DeepSeekApi.currencySymbol(balanceInfo.currency)
+        withContext(Dispatchers.IO) { SettingsStore.setCurrencySymbol(context, currencySymbol) }
 
         val peak = !LocalTime.isOffpeak()
         val window = LocalTime.windowTextLocal(peak)
@@ -123,20 +127,20 @@ object RefreshEngine {
                 displayed.mode == effectiveMode
             ) {
                 onStatus("余额与用量均未变化，跳过本次刷屏")
-                return Rendered(balance, used, null, null, skipped = true)
+                return Rendered(balance, used, null, null, skipped = true, currencySymbol = currencySymbol)
             }
         }
 
         val stamp = LocalTime.stampNow() + " " + LocalTime.tzName()
         withContext(Dispatchers.IO) { StatusRenderer.loadFont(context) }
         val raw = withContext(Dispatchers.Default) {
-            StatusRenderer.render(balance, used, stamp, peak, window)
+            StatusRenderer.render(balance, used, stamp, peak, window, currencySymbol)
         }
 
         onStatus("预览已生成，正在查找蓝牙设备…")
         val payload = withContext(Dispatchers.Default) { Dither.build(raw, effectiveMode) }
         val push = Epd42Ble.push(context, payload, onLog = onStatus)
         withContext(Dispatchers.IO) { FileStore.markDisplayed(balance, used, effectiveMode) }
-        return Rendered(balance, used, payload.preview, push.deviceName, skipped = false)
+        return Rendered(balance, used, payload.preview, push.deviceName, skipped = false, currencySymbol = currencySymbol)
     }
 }

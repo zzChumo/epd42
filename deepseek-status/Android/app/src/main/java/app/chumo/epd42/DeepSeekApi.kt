@@ -35,7 +35,9 @@ object DeepSeekApi {
     }
 
     /** @return (raw response, CNY balance) */
-    fun fetchBalance(apiKey: String): Pair<String, Double> {
+    data class Balance(val raw: String, val amount: Double, val currency: String)
+
+    fun fetchBalance(apiKey: String): Balance {
         val raw = get("https://api.deepseek.com/user/balance", apiKey)
         val json = JSONObject(raw)
         val infos = json.optJSONArray("balance_infos")
@@ -47,8 +49,13 @@ object DeepSeekApi {
             if (chosen == null) chosen = o
         }
         val balance = chosen?.optString("total_balance")?.toDoubleOrNull() ?: 0.0
-        return raw to balance
+        val currency = chosen?.optString("currency").orEmpty().ifBlank { "CNY" }
+        return Balance(raw, balance, currency)
     }
+
+    /** 货币符号：USD → $，其余（CNY/未知）→ ¥。 */
+    fun currencySymbol(currency: String): String =
+        if (currency.equals("USD", ignoreCase = true)) "$" else "¥"
 
     /** Optional: platform web session token, returns today's cost. null = not found. */
     fun fetchTodayCost(

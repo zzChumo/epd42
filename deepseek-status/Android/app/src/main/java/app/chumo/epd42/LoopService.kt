@@ -193,18 +193,18 @@ class LoopService : Service() {
                             }
                             if (rendered.skipped) {
                                 updateStatus(
-                                    "余额与用量均未变化，跳过刷屏（余额 ￥${
+                                    "余额与用量均未变化，跳过刷屏（余额 ${rendered.currencySymbol}${
                                         String.format(java.util.Locale.US, "%.2f", rendered.balance)
-                                    } / 今日使用 ￥${
+                                    } / 今日使用 ${rendered.currencySymbol}${
                                         String.format(java.util.Locale.US, "%.2f", rendered.used)
                                     }）"
                                 )
                             } else {
                                 LoopStatus.lastBitmap = rendered.bitmap
                                 updateStatus(
-                                    "已推送：${rendered.deviceName}（余额 ￥${
+                                    "已推送：${rendered.deviceName}（余额 ${rendered.currencySymbol}${
                                         String.format(java.util.Locale.US, "%.2f", rendered.balance)
-                                    } / 今日使用 ￥${
+                                    } / 今日使用 ${rendered.currencySymbol}${
                                         String.format(java.util.Locale.US, "%.2f", rendered.used)
                                     }）"
                                 )

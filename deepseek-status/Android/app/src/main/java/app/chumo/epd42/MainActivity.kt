@@ -169,6 +169,7 @@ private fun EpdApp() {
     var developerMode by remember { mutableStateOf(SettingsStore.isDeveloperMode(context)) }
     var ditherMode by remember { mutableStateOf(SettingsStore.ditherMode(context)) }
     var specifiedMac by remember { mutableStateOf(SettingsStore.specifiedMac(context)) }
+    var currencySymbol by remember { mutableStateOf(SettingsStore.currencySymbol(context)) }
     var customBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var customPreview by remember { mutableStateOf<Bitmap?>(null) }
     var customStatus by remember { mutableStateOf("") }
@@ -269,7 +270,7 @@ private fun EpdApp() {
             val sameDay = store != null && store.date == LocalTime.todayDate()
             if (sameDay) {
                 localUsed = formatUsedForInput(store!!.todayUsed)
-                status = "已从 dsstore.json 恢复今日使用量：￥${formatUsedForInput(store.todayUsed)}"
+                status = "已从 dsstore.json 恢复今日使用量：$currencySymbol${formatUsedForInput(store.todayUsed)}"
             }
             savedSnapshot = Snapshot(apiKey, localUsed, userToken, mode)
         }
@@ -363,9 +364,10 @@ private fun EpdApp() {
             rendered.bitmap?.let { preview = it }
             // 本地模式：把计算后的今日使用量同步回输入框，避免旧输入反复覆盖累计结果
             if (currentMode == 0) localUsed = formatUsedForInput(rendered.used)
-            status = "已推送：${rendered.deviceName}（余额 ￥${
+            currencySymbol = rendered.currencySymbol
+            status = "已推送：${rendered.deviceName}（余额 $currencySymbol${
                 String.format(java.util.Locale.US, "%.2f", rendered.balance)
-            } / 今日使用 ￥${
+            } / 今日使用 $currencySymbol${
                 String.format(java.util.Locale.US, "%.2f", rendered.used)
             }）"
         }
@@ -681,7 +683,7 @@ private fun EpdApp() {
                             localUsed = sanitizeDecimal(input)
                         },
                         label = { Text("当前今日使用量") },
-                        prefix = { Text("￥") },
+                        prefix = { Text(currencySymbol) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth()

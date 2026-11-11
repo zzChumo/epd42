@@ -32,6 +32,7 @@ object StatusRenderer {
         refreshed: String,
         peak: Boolean,
         windowText: String,
+        currencySymbol: String = "¥",
     ): Bitmap {
         val bmp = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
@@ -98,14 +99,14 @@ object StatusRenderer {
         // 第二行：余额
         canvas.drawText("余额", pad, 150f + 21f, paint(21f))
         canvas.drawText(
-            String.format(java.util.Locale.US, "￥%.2f", balance),
+            String.format(java.util.Locale.US, "$currencySymbol%.2f", balance),
             WIDTH - pad, 144f + 34f, paint(34f, weight = "main", align = Paint.Align.RIGHT)
         )
 
         // 第三行：今日使用
         canvas.drawText("今日使用", pad, 206f + 21f, paint(21f))
         canvas.drawText(
-            String.format(java.util.Locale.US, "￥%.2f", todayUsed),
+            String.format(java.util.Locale.US, "$currencySymbol%.2f", todayUsed),
             WIDTH - pad, 200f + 34f, paint(34f, weight = "main", align = Paint.Align.RIGHT)
         )
 

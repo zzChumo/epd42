@@ -8,6 +8,7 @@ object SettingsStore {
     private const val KEY_DEVELOPER = "developer_mode"
     private const val KEY_DITHER = "dither_mode"
     private const val KEY_MAC = "specified_mac"
+    private const val KEY_CURRENCY = "currency_symbol"
 
     const val MODE_4GRAY = "4gray"
 
@@ -27,6 +28,16 @@ object SettingsStore {
     fun setDitherMode(context: Context, mode: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_DITHER, mode).apply()
+    }
+
+    /** 最近一次接口返回的货币符号（¥ / $）。 */
+    fun currencySymbol(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_CURRENCY, "¥") ?: "¥"
+
+    fun setCurrencySymbol(context: Context, symbol: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY_CURRENCY, symbol).apply()
     }
 
     /** 开发者模式关闭时，始终使用四阶灰度取模。 */

@@ -296,8 +296,13 @@ def read_token(path: str) -> str:
     return token
 
 
+def currency_symbol(currency: str) -> str:
+    """货币代码 → 显示符号：USD → $，其余（CNY/未知）→ ¥。"""
+    return "$" if (currency or "").upper() == "USD" else "¥"
+
+
 def fetch_balance(token: str):
-    """返回 (原始响应文本, 余额 float)。"""
+    """返回 (原始响应文本, 余额 float, 货币代码)。"""
     resp = requests.get(
         API_URL,
         headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
@@ -309,8 +314,9 @@ def fetch_balance(token: str):
     infos = data.get("balance_infos") or []
     if not infos:
         raise RuntimeError("余额接口未返回 balance_infos")
-    cny = next((i for i in infos if i.get("currency") == "CNY"), infos[0])
-    return raw, float(cny.get("total_balance") or 0)
+    info = next((i for i in infos if i.get("currency") == "CNY"), infos[0])
+    currency = info.get("currency") or "CNY"
+    return raw, float(info.get("total_balance") or 0), currency
 
 
 def load_state(path: str) -> dict:
@@ -363,10 +369,10 @@ def log(msg: str):
     print(f"[{now_local().strftime('%H:%M:%S')} {TZ_NAME}] {msg}", flush=True)
 
 
-def render_frame(balance: float, used: float, refreshed: str, peak: bool):
+def render_frame(balance: float, used: float, refreshed: str, peak: bool, symbol: str = "¥"):
     return renderer.render(
-        balance_text=f"￥{balance:.2f}",
-        today_used_text=f"￥{used:.2f}",
+        balance_text=f"{symbol}{balance:.2f}",
+        today_used_text=f"{symbol}{used:.2f}",
         refreshed_text=f"上次刷新 {refreshed} {TZ_NAME}",
         peak=peak,
         window_text=window_text_local(peak),
@@ -386,11 +392,12 @@ async def do_refresh(args, cycle: int, session=None):
     if args.mock:
         raw = '{"is_available":true,"balance_infos":[{"currency":"CNY","total_balance":"12.34","granted_balance":"0.00","topped_up_balance":"12.34"}]}'
         balance = 12.34
+        currency = "CNY"
         log(f"余额API原文（mock）：{raw}")
     else:
         token = read_token(args.token_file)
         try:
-            raw, balance = fetch_balance(token)
+            raw, balance, currency = fetch_balance(token)
         except Exception as e:
             log(f"余额API请求失败：{e}")
             return False, session
@@ -424,7 +431,9 @@ async def do_refresh(args, cycle: int, session=None):
     state["last_refresh"] = t.strftime("%Y-%m-%d %H:%M:%S")
     save_state(args.state_file, state)
 
-    log(f"余额 ￥{balance:.2f} ｜ 今日使用 ￥{used:.2f}（{used_source}）")
+    symbol = currency_symbol(currency)
+    log(f"货币单位：{currency}（{symbol}）")
+    log(f"余额 {symbol}{balance:.2f} ｜ 今日使用 {symbol}{used:.2f}（{used_source}）")
 
     # 余额与用量都没变化 → 不刷屏（墨水屏刷新慢且伤屏）
     prev_b = state.get("displayed_balance")
@@ -437,7 +446,7 @@ async def do_refresh(args, cycle: int, session=None):
         save_state(args.state_file, state)
         return True, session
 
-    img = render_frame(balance, used, t.strftime("%Y-%m-%d %H:%M:%S"), peak)
+    img = render_frame(balance, used, t.strftime("%Y-%m-%d %H:%M:%S"), peak, symbol)
     plane10, plane13 = renderer.to_planes(img)
 
     if args.preview:
