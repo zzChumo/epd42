@@ -84,3 +84,90 @@ EventRecorderStub.scvd
 JLinkLog.txt
 
 *.PrjPcbStructure
+
+# --- dsEPD42 / workspace rules ---
+# 构建产物与缓存
+build/
+**/build/
+dist/
+out/
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.hprof
+*.zip
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# 密钥环与签名文件
+*.keystore
+*.jks
+*.bks
+*.p12
+*.pfx
+*.pem
+*.key
+*.crt
+*.cer
+*.der
+*.gpg
+*.asc
+*.kbx
+*.kdbx
+*.keyring
+*.secring
+*.pubring
+apk-keystore/
+keyrings/
+keystore.properties
+signing.properties
+
+# 敏感文件与本地运行状态
+local.properties
+python.txt
+.dstoken
+.dptoken
+.dsstate.json
+.dsble.json
+.running
+.env
+.env.*
+!.env.example
+.git-credentials
+.git_cred
+.git_cred.*
+
+# 无关 / IDE / 系统 / 临时文件
+.idea/
+.vscode/
+.settings/
+.project
+.classpath
+*.iml
+*.log
+*.tmp
+*.bak
+*.swp
+*.swo
+*.orig
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+preview/
+# 字体文件体积较大，不入库（CLI 运行需自行放入 fonts/）
+deepseek-status/fonts/
+
+# 本地归档产物与上游参考
+artifacts/
+dsEPD42-icon/
+epd42-ref/
