@@ -1,6 +1,6 @@
 id=dsEPD42
 name=dsEPD42 Watchdog
-version=0.4-Pre_Release
-versionCode=43
+version=0.4-Release-Fix
+versionCode=44
 author=zzChumo
 description=Watchdog for dsEPD42
