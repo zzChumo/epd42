@@ -10,10 +10,20 @@ MARK=/storage/emulated/0/epd42/.running
 LOG=/data/adb/dsEPD42-watchdog.log
 PIDFILE=/data/adb/dsEPD42-watchdog.pid
 INTERVAL=15
+USER_ID=0
+AM=/system/bin/am
+[ -x "$AM" ] || AM=am
 
 echo $$ > "$PIDFILE"
 
 log() { echo "[$(date '+%F %T')] $*" >> "$LOG"; }
+
+cleanup() {
+  cur=$(cat "$PIDFILE" 2>/dev/null)
+  [ "$cur" = "$$" ] && rm -f "$PIDFILE"
+}
+trap cleanup EXIT
+trap 'log "收到终止信号，退出 (pid=$$)"; exit 0' TERM INT
 
 # 日志超过 256KB 时截断，避免无限增长
 trim_log() {
@@ -42,19 +52,33 @@ while true; do
         log "App 进程存在但常驻服务不在 → 发送 RESUME_LOOP 广播"
       fi
 
-      am broadcast \
+      out=$("$AM" broadcast \
+        --user "$USER_ID" \
+        -f 0x20 \
         -a app.chumo.epd42.RESUME_LOOP \
         -n app.chumo.epd42/.LoopResumeReceiver \
-        --allow-background-activity-starts >/dev/null 2>&1
+        --allow-background-activity-starts 2>&1)
+      rc=$?
+      out=$(printf '%s' "$out" | tr '\r\n' '  ')
+      if [ "$rc" -ne 0 ] || [ -n "$out" ]; then
+        log "am broadcast (rc=$rc): $out"
+      fi
 
       # 给广播/前台服务一点启动时间，再检查一次
       sleep 10
       if ! loop_running; then
         log "广播未恢复常驻刷新 → 直接 start-foreground-service 兜底"
-        am start-foreground-service \
+        out=$("$AM" start-foreground-service \
+          --user "$USER_ID" \
+          -f 0x20 \
           -n app.chumo.epd42/app.chumo.epd42.LoopService \
           -a app.chumo.epd42.RESUME_LOOP \
-          --es token dsEPD42-watchdog >/dev/null 2>&1
+          --es token dsEPD42-watchdog 2>&1)
+        rc=$?
+        out=$(printf '%s' "$out" | tr '\r\n' '  ')
+        if [ "$rc" -ne 0 ] || [ -n "$out" ]; then
+          log "am start-foreground-service (rc=$rc): $out"
+        fi
       else
         log "已通过广播恢复常驻刷新"
       fi

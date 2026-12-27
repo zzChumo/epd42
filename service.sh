@@ -18,10 +18,28 @@ sleep 15
 # 避免重复启动
 if [ -f "$PIDFILE" ]; then
   old=$(cat "$PIDFILE" 2>/dev/null)
-  if [ -n "$old" ] && kill -0 "$old" 2>/dev/null; then
-    log "watchdog 已在运行 (pid=$old)，跳过"
-    exit 0
-  fi
+  case "$old" in
+    ''|*[!0-9]*)
+      rm -f "$PIDFILE"
+      ;;
+    *)
+      if kill -0 "$old" 2>/dev/null && [ -r "/proc/$old/cmdline" ]; then
+        cmd=$(tr '\0' ' ' < "/proc/$old/cmdline" 2>/dev/null)
+        case "$cmd" in
+          *watchdog.sh*)
+            log "watchdog 已在运行 (pid=$old)，跳过"
+            exit 0
+            ;;
+          *)
+            log "检测到陈旧 PID 文件 (pid=$old 已被复用: $cmd)，清理并重新启动"
+            rm -f "$PIDFILE"
+            ;;
+        esac
+      else
+        rm -f "$PIDFILE"
+      fi
+      ;;
+  esac
 fi
 
 log "启动 watchdog 守护"
